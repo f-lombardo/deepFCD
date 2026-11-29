@@ -60,8 +60,25 @@ cd deepFCD
 
 # install Miniforge (recommended) or Miniconda
 # Option 1: Miniforge (recommended - includes conda-forge channel by default)
-wget https://github.com/conda-forge/miniforge/releases/download/26.9.4-2/Miniforge3-26.9.4-2-Linux-x86_64.sh
-bash Miniforge3-26.9.4-2-Linux-x86_64.sh -b -p "$HOME/miniforge3"
+curl -fsSLo Miniforge3.sh \
+  "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-$(uname -m).sh"
+bash Miniforge3.sh -b -p "$HOME/miniforge3"
+```
+
+`conda-activate` is a shell function, not a standard Conda command and its goal is to prevent miniforge from starting 
+anything unless asked. Add it to
+`~/.bashrc` (or your shell's initialization file, such as `~/.zshrc`):
+
+```bash
+conda-activate() {
+    source "$HOME/miniforge3/etc/profile.d/conda.sh"
+}
+```
+
+Adjust the path if Conda is installed elsewhere. Open a new shell or reload
+the initialization file (for Bash, `source ~/.bashrc`), then run:
+
+```bash
 conda-activate
 
 # create and activate the deepMask preprocessing environment
