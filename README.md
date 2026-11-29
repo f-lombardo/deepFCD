@@ -153,6 +153,34 @@ chmod +x ./app/inference.py   # make the script executable -ensure you have the 
 ./app/inference.py FCD_001 T1.nii.gz FLAIR.nii.gz /io cuda0 1 1
 ```
 
+### 3.2.1 Inference with an Intel GPU (experimental)
+
+Intel GPU inference requires an XPU-enabled PyTorch build and a compatible
+Intel driver. Keep the existing environment unchanged by creating a separate
+copy:
+
+```bash
+conda-activate
+conda create -n deepFCD-xpu --clone deepFCD
+conda activate deepFCD-xpu
+python -m pip install "torch==2.15.0+xpu" \
+  --index-url https://download.pytorch.org/whl/xpu
+python -m pip check
+python scripts/check_xpu.py
+```
+
+Once the check confirms that XPU is available, pass `xpu` or an indexed device
+such as `xpu0` to inference:
+
+```bash
+python app/inference.py FCD_001 T1.nii.gz FLAIR.nii.gz /io xpu 1 1
+```
+
+This option accelerates deepFCD inference; preprocessing remains on CPU. GPU
+compatibility, memory requirements and prediction equivalence depend on the
+hardware and must be validated for the intended data. XPU training is not
+currently supported.
+
 ### 3.3 Inference using Docker (GPU), requires [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
 ```bash
 docker run --rm -it --init \

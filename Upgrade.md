@@ -41,6 +41,10 @@ versions, not the newest releases overall.
   which initializes `$HOME/miniforge3`; containers remain self-contained and
   initialize their own Miniforge installation.
 - Added focused tests for HDF5 loading and device selection.
+- Made the preprocessing wrapper propagate failures instead of continuing
+  inference after a failed preprocessing command.
+- Added experimental Intel XPU device selection for deepFCD inference;
+  preprocessing remains on CPU when XPU is selected.
 - Updated the README, CI inference workflow and Docker runner.
 
 ## Remaining validation / risks
@@ -59,9 +63,11 @@ versions, not the newest releases overall.
   `ravnoor/atlasreader` fork, because it has not been verified whether the PyPI
   release includes the fork's changes.
 - Historical HDF5 models are loaded with `compile=False` to avoid deserializing
-  the legacy optimizer. Numerical compatibility of weights and predictions
-  still needs to be confirmed using the original checkpoints and reference MRI
-  data.
+  the legacy optimizer. Both checkpoints have been exercised with synthetic
+  inputs on CPU and Intel XPU, but predictions still need to be compared with
+  historical results on reference MRI data.
+- XPU inference has not been validated end-to-end on MRI volumes. Its memory
+  requirements and performance on the target GPU remain to be established.
 - Historical notebooks have not been converted and may still contain
   Theano/Keras 2 instructions.
 
@@ -70,6 +76,10 @@ versions, not the newest releases overall.
 Completed:
 
 - `python3 -m unittest tests/test_runtime.py`: 3 tests passed.
+- In the `deepFCD-xpu` environment, runtime, preprocessing-wrapper and HDF5
+  dataset tests passed. Both historical HDF5 checkpoints were also loaded and
+  run on CPU and Intel XPU with synthetic patches; deterministic predictions
+  matched within tolerance, and batched Monte Carlo inference ran on XPU.
 - Syntax parsing of the 27 Python files in `app/` and `tests/`.
 - Syntax compilation of the Python files in `app/` and `tests/` with
   `python3 -m compileall -q app tests` (local Python 3.12 interpreter).
@@ -77,7 +87,5 @@ Completed:
 - Docker Compose configuration validation; it only warns that the runtime
   variables `GH_TOKEN`, `GH_OWNER` and `GH_REPOSITORY` are not set here.
 
-Not completed: full requirements resolution, HDF5 tests with Keras/PyTorch,
-image build, loading historical checkpoints and comparing MRI predictions.
-These checks require the updated environment and reference data/checkpoints;
-no packages were installed in the host Conda environment.
+Not completed: image build, validation of the original deepMask checkpoint, and
+end-to-end comparison of MRI predictions with historical reference results.

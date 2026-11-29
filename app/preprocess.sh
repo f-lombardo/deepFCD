@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -e
+
 # preprocess.sh ${ID} ${T1_FNAME} ${T2_FNAME} ${BASEDIR} ${PREPROCESSING} ${USE_GPU}
 
 

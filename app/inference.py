@@ -10,7 +10,7 @@ import warnings
 from mo_dots import Data
 
 from config.experiment import options
-from utils.runtime import configure_compute_device
+from utils.runtime import configure_compute_device, preprocessing_environment
 
 warnings.filterwarnings("ignore")
 import time
@@ -30,8 +30,8 @@ logging.basicConfig(
 
 # GPU/CPU options
 options["cuda"] = sys.argv[5]
-# cpu, cuda, cuda0, cuda1, or cudaX: flag using gpu 1 or 2
-configure_compute_device(options["cuda"])
+# cpu, cuda/cudaN, or xpu/xpuN
+configure_compute_device(options["cuda"], allow_xpu=True)
 if options["cuda"].startswith("cpu"):
     cores = str(multiprocessing.cpu_count() // 2)
     var = os.getenv("OMP_NUM_THREADS", cores)
@@ -90,7 +90,8 @@ if bool(args.brain_masking):
             args.dir,
             bool2str(args.preprocess),
             bool2str(args.use_gpu),
-        ]
+        ],
+        env=preprocessing_environment(),
     )
 
     args.t1 = os.path.join(args.outdir, args.id + "_t1" + args.output_suffix)
