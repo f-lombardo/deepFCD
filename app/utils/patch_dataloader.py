@@ -3,7 +3,7 @@ from operator import add, itemgetter
 
 import nibabel as nib
 import numpy as np
-from keras import backend as K
+from keras import ops
 from nibabel import load as load_nii
 from scipy.ndimage import binary_dilation
 from tqdm import trange
@@ -40,7 +40,7 @@ def test_scan_uncertainty(
     test_x_data = tmp
     scans = test_x_data.keys()
     flair_scans = [test_x_data[s]["FLAIR"] for s in scans]
-    flair_image = load_nii(flair_scans[0]).get_data()
+    flair_image = np.asanyarray(load_nii(flair_scans[0]).dataobj)
     header = load_nii(flair_scans[0]).header
     affine = header.get_qform()
 
@@ -56,7 +56,7 @@ def test_scan_uncertainty(
     )
     if os.path.isfile(pred_fname):
         print("reading {} from disk".format(pred_fname))
-        thresh_image = load_nii(pred_fname).get_data()
+        thresh_image = np.asanyarray(load_nii(pred_fname).dataobj)
     else:
         seg_image = np.zeros_like(flair_image)
         var_image = np.zeros_like(flair_image)
@@ -129,17 +129,9 @@ def select_voxels_from_previous_model(model, train_x_data, options):
 
 
 def predict_uncertainty(model, data, batch_size, T=10):
-    input = model.layers[0].input
-    output = model.layers[-1].output
-    f_stochastic = K.function(
-        [input, K.learning_phase()], output
-    )  # instantiate a Keras function.
-    K.set_image_dim_ordering("th")
-    K.set_image_data_format("channels_first")
-
     Yt_hat = np.array(
         [
-            predict_stochastic(f_stochastic, data, batch_size=batch_size)
+            predict_stochastic(model, data, batch_size=batch_size)
             for _ in trange(T, ascii=True, desc="predict_stochastic", colour="green")
         ]
     )
@@ -149,7 +141,7 @@ def predict_uncertainty(model, data, batch_size, T=10):
     return MC_pred, MC_pred_var
 
 
-def predict_stochastic(f, ins, batch_size=128, verbose=False):
+def predict_stochastic(model, ins, batch_size=128, verbose=False):
     """
     loop over some data in batches.
     """
@@ -162,18 +154,11 @@ def predict_stochastic(f, ins, batch_size=128, verbose=False):
     for batch_index, (batch_start, batch_end) in enumerate(batches):
         batch_ids = index_array[batch_start:batch_end]
         ins_batch = slice_X(ins, batch_ids)
-        batch_outs = f([ins_batch, 1])
-        if type(batch_outs) != list:
-            batch_outs = [batch_outs]
-        if batch_index == 0:
-            for batch_out in batch_outs:
-                shape = (nb_sample,) + batch_out.shape[1:]
-                outs.append(np.zeros(shape))
-        for i, batch_out in enumerate(batch_outs):
-            outs[i][batch_start:batch_end] = batch_out
+        batch_out = ops.convert_to_numpy(model(ins_batch, training=True))
+        outs.append(batch_out)
         if verbose:
             progbar.update(batch_end)
-    return outs[0]
+    return np.concatenate(outs, axis=0)
 
 
 def load_training_data(train_x_data, train_y_data, options, subcort_masks, model=None):
@@ -265,7 +250,7 @@ def select_training_voxels(input_masks, threshold=0.5, datatype=np.float32, t1=0
     - rois: list where each element contains the subject binary mask for selected voxels [len(x), len(y), len(z)]
     """
     # load images and normalize their intensities
-    images = [load_nii(image_name).get_data() for image_name in input_masks]
+    images = [np.asanyarray(load_nii(image_name).dataobj) for image_name in input_masks]
     images_norm = [
         (im.astype(dtype=datatype) - im[np.nonzero(im)].mean())
         / im[np.nonzero(im)].std()
@@ -288,7 +273,7 @@ def select_testing_voxels(flair, t1=None, threshold=0.5, datatype=np.float32):
     output:
     - rois: list where each element contains the subject binary mask for selected voxels [len(x), len(y), len(z)]
     """
-    images = [load_nii(image_name).get_data() for image_name in flair]
+    images = [np.asanyarray(load_nii(image_name).dataobj) for image_name in flair]
     images_norm = [
         (im.astype(dtype=datatype) - im[np.nonzero(im)].mean())
         / im[np.nonzero(im)].std()
@@ -321,7 +306,7 @@ def load_train_patches(
     - Y: train Y labels [num_samples, p1, p2, p3]
     """
     # load images and normalize their intensties
-    images = [load_nii(name).get_data() for name in x_data]
+    images = [np.asanyarray(load_nii(name).dataobj) for name in x_data]
     images_norm = [
         (im.astype(dtype=datatype) - im[np.nonzero(im)].mean())
         / im[np.nonzero(im)].std()
@@ -330,12 +315,12 @@ def load_train_patches(
 
     # load labels
     lesion_masks = [
-        binarize_label_gm(load_nii(name).get_data()) for name in y_data
+        binarize_label_gm(np.asanyarray(load_nii(name).dataobj)) for name in y_data
     ]  # preserve only the GM component, ignore, WM and transmantle sign
 
     # load subcortical masks to exclude these voxels from training
     if subcort_masks is not None:
-        submasks = [load_nii(name).get_data() for name in subcort_masks]
+        submasks = [np.asanyarray(load_nii(name).dataobj) for name in subcort_masks]
         nolesion_masks = [
             np.logical_and(np.logical_not(lesion), submask, brain)
             for lesion, submask, brain in zip(lesion_masks, submasks, selected_voxels)
@@ -405,7 +390,7 @@ def binarize_label_gm(mask):
     mask_ = np.zeros_like(mask)
     tmp = np.stack(np.where(mask == 1), axis=1)
     mask_[tmp[:, 0], tmp[:, 1], tmp[:, 2]] = 1
-    return mask_.astype(np.bool)
+    return mask_.astype(np.bool_)
 
 
 def load_test_patches(
@@ -441,7 +426,9 @@ def load_test_patches(
     images = []
 
     for m in modalities:
-        raw_images = [load_nii(test_x_data[s][m]).get_data() for s in scans]
+        raw_images = [
+            np.asanyarray(load_nii(test_x_data[s][m]).dataobj) for s in scans
+        ]
         images.append(
             [
                 (im.astype(dtype=datatype) - im[np.nonzero(im)].mean())

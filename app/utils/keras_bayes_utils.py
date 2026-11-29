@@ -3,7 +3,7 @@ import sys
 import time
 
 import numpy as np
-from keras import backend as K
+from keras.backend import is_keras_tensor
 
 
 def batch_shuffle(index_array, batch_size):
@@ -68,7 +68,7 @@ def check_num_samples(ins, batch_size=None, steps=None, steps_name="steps"):
     if steps is not None and batch_size is not None:
         raise ValueError("If " + steps_name + " is set, the `batch_size` must be None.")
 
-    if not ins or any(K.is_tensor(x) for x in ins):
+    if not ins or any(is_keras_tensor(x) for x in ins):
         if steps is None:
             raise ValueError(
                 "If your data is in the form of symbolic tensors, "

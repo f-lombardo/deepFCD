@@ -348,4 +348,4 @@ def binarize_label_gm(mask):
     mask_ = np.zeros_like(mask)
     tmp = np.stack(np.where(mask == 1), axis=1)
     mask_[tmp[:, 0], tmp[:, 1], tmp[:, 2]] = 1
-    return mask_.astype(np.bool)
+    return mask_.astype(np.bool_)

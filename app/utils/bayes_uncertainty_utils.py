@@ -2,6 +2,7 @@ import os
 
 import nibabel as nib
 import numpy as np
+from keras import ops
 from nibabel import load as load_nii
 from pynvml import *
 from tqdm import trange
@@ -56,7 +57,7 @@ def test_scan_uncertainty(
     test_x_data = tmp
     scans = test_x_data.keys()
     flair_scans = [test_x_data[s]["FLAIR"] for s in scans]
-    flair_image = load_nii(flair_scans[0]).get_data()
+    flair_image = np.asanyarray(load_nii(flair_scans[0]).dataobj)
     header = load_nii(flair_scans[0]).header
     # affine = header.get_qform()
     seg_image = np.zeros_like(flair_image)
@@ -149,18 +150,10 @@ def select_voxels_from_previous_model(model, train_x_data, options):
 
 
 def predict_uncertainty(model, data, batch_size, T=10):
-    input = model.layers[0].input
-    output = model.layers[-1].output
-    f_stochastic = K.function(
-        [input, K.learning_phase()], output
-    )  # instantiates a Keras function.
-    K.set_image_dim_ordering("th")
-    K.set_image_data_format("channels_first")
-
     Yt_hat = np.array(
         [
-            predict_stochastic(f_stochastic, data, batch_size=batch_size)
-            for _ in tqdm(xrange(T), ascii=True, desc="predict_stochastic")
+            predict_stochastic(model, data, batch_size=batch_size)
+            for _ in tqdm(range(T), ascii=True, desc="predict_stochastic")
         ]
     )
     MC_pred = np.mean(Yt_hat, 0)
@@ -169,7 +162,7 @@ def predict_uncertainty(model, data, batch_size, T=10):
     return MC_pred, MC_pred_var
 
 
-def predict_stochastic(f, ins, batch_size=128, verbose=0):
+def predict_stochastic(model, ins, batch_size=128, verbose=0):
     """
     Abstract method to loop over some data in batches.
     """
@@ -183,16 +176,8 @@ def predict_stochastic(f, ins, batch_size=128, verbose=0):
         batch_ids = index_array[batch_start:batch_end]
         ins_batch = slice_X(ins, batch_ids)
 
-        batch_outs = f([ins_batch, 1])
-        if type(batch_outs) != list:
-            batch_outs = [batch_outs]
-        if batch_index == 0:
-            for batch_out in batch_outs:
-                shape = (nb_sample,) + batch_out.shape[1:]
-                outs.append(np.zeros(shape))
-
-        for i, batch_out in enumerate(batch_outs):
-            outs[i][batch_start:batch_end] = batch_out
+        batch_out = ops.convert_to_numpy(model(ins_batch, training=True))
+        outs.append(batch_out)
         if verbose == 1:
             progbar.update(batch_end)
-    return outs[0]
+    return np.concatenate(outs, axis=0)

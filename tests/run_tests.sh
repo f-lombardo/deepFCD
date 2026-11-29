@@ -4,6 +4,8 @@ set -e
 pushd "$(dirname "$0")"
 
 echo "Running all tests"
+python3 test_runtime.py
+python3 test_hdf5_dataset.py
 python3 test_deepFCD.py $@
 
 popd

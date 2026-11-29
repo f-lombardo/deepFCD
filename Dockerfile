@@ -1,4 +1,4 @@
-FROM nvidia/cuda:12.2.2-cudnn8-devel-ubuntu22.04
+FROM nvidia/cuda:13.2.1-cudnn-devel-ubuntu22.04
 
 LABEL maintainer="Ravnoor Singh Gill <ravnoor@gmail.com>" \
         org.opencontainers.image.title="deepFCD" \
@@ -33,24 +33,23 @@ ENV HOME=/home/user
 RUN chmod 777 /home/user
 
 # specify miniforge version
-ARG MINIFORGE_VERSION=25.3.1-0
+ARG MINIFORGE_VERSION=26.9.4-2
 RUN wget https://github.com/conda-forge/miniforge/releases/download/${MINIFORGE_VERSION}/Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh \
     && bash Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh -b -p "${HOME}/conda" \
     && rm Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh
 
-RUN git clone --depth 1 https://github.com/NOEL-MNI/deepMask.git \
-    && rm -rf deepMask/.git
+COPY app/deepMask/app/requirements.txt /app/deepMask-requirements.txt
 
 RUN eval "$(conda shell.bash hook)" \
-    && conda create -n preprocess python=3.8 \
+    && conda create -n preprocess -c conda-forge python=3.13 \
     && conda activate preprocess \
-    && python -m pip install -r deepMask/app/requirements.txt \
+    && python -m pip install -r /app/deepMask-requirements.txt \
     && conda deactivate
 
 COPY app/requirements.txt /app/requirements.txt
 
 RUN eval "$(conda shell.bash hook)" \
-    && conda create -n deepFCD -c conda-forge python=3.8.20 pygpu==0.7.6 \
+    && conda create -n deepFCD -c conda-forge python=3.13 \
     && conda activate deepFCD \
     && python -m pip install -r /app/requirements.txt \
     && conda deactivate

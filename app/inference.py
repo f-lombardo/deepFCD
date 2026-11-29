@@ -10,6 +10,7 @@ import warnings
 from mo_dots import Data
 
 from config.experiment import options
+from utils.runtime import configure_compute_device
 
 warnings.filterwarnings("ignore")
 import time
@@ -27,16 +28,11 @@ logging.basicConfig(
     format="{asctime} {levelname} {filename}:{lineno}: {message}",
 )
 
-os.environ["KERAS_BACKEND"] = "theano"
-
 # GPU/CPU options
 options["cuda"] = sys.argv[5]
 # cpu, cuda, cuda0, cuda1, or cudaX: flag using gpu 1 or 2
-if options["cuda"].startswith("cuda1"):
-    os.environ[
-        "THEANO_FLAGS"
-    ] = "mode=FAST_RUN,device=cuda1,floatX=float32,dnn.enabled=False"
-elif options["cuda"].startswith("cpu"):
+configure_compute_device(options["cuda"])
+if options["cuda"].startswith("cpu"):
     cores = str(multiprocessing.cpu_count() // 2)
     var = os.getenv("OMP_NUM_THREADS", cores)
     try:
@@ -46,13 +42,8 @@ elif options["cuda"].startswith("cpu"):
             "The environment variable OMP_NUM_THREADS"
             " should be a number, got '%s'." % var
         )
-    # os.environ['openmp'] = 'True'
-    os.environ["THEANO_FLAGS"] = "mode=FAST_RUN,device=cpu,openmp=True,floatX=float32"
-else:
-    os.environ["THEANO_FLAGS"] = "mode=FAST_RUN,device=cuda0,floatX=float32,dnn.enabled=False"
-logging.info(os.environ["THEANO_FLAGS"])
+logging.info("Keras backend: torch (device: %s)", options["cuda"])
 
-from keras import backend as K
 from keras.models import load_model
 
 from models.noel_models_keras import *
@@ -118,9 +109,6 @@ if os.environ.get("CI_TESTING") is not None:
     ants.mask_image(t2, mask, level=1, binarize=False).to_filename(args.t2)
 
 # deepFCD configuration
-K.set_image_dim_ordering("th")
-K.set_image_data_format("channels_first")  # TH dimension ordering in this code
-
 options["parallel_gpu"] = False
 modalities = ["T1", "FLAIR"]
 x_names = options["x_names"]
@@ -155,7 +143,7 @@ logging.info(
 ) if os.path.isfile(load_weights) else sys.exit(
     "model[0]: {} doesn't exist".format(load_weights)
 )
-model[0] = load_model(load_weights)
+model[0] = load_model(load_weights, compile=False)
 
 load_weights = os.path.join(
     options["weight_paths"], "noel_deepFCD_dropoutMC_model_2.h5"
@@ -165,7 +153,7 @@ logging.info(
 ) if os.path.isfile(load_weights) else sys.exit(
     "model[1]: {} doesn't exist".format(load_weights)
 )
-model[1] = load_model(load_weights)
+model[1] = load_model(load_weights, compile=False)
 logging.info(model[1].summary())
 
 # --------------------------------------------------

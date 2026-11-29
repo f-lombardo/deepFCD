@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 
 import os
+
+
 try:
     import h5py
 except ImportError:
     raise ImportError('install h5py first: `pip install h5py --upgrade`')
 
 import numpy as np
-
-os.environ["KERAS_BACKEND"] = "theano"
-os.environ["THEANO_FLAGS"] = "mode=FAST_RUN,device=cpu,floatX=float32"
-print(os.environ["THEANO_FLAGS"])
 
 import time
 from h5data import load_training_data, create_dataset

@@ -8,14 +8,19 @@ import h5py
 import nibabel as nib
 import numpy as np
 import pandas as pd
-from keras.callbacks import (CSVLogger, EarlyStopping, LambdaCallback,
-                             ModelCheckpoint)
+from keras.callbacks import (
+    CSVLogger,
+    EarlyStopping,
+    LambdaCallback,
+    ModelCheckpoint,
+)
 from keras.models import load_model
-from keras.utils.io_utils import HDF5Matrix
-from keras.utils.np_utils import to_categorical
+from keras.utils import to_categorical
 from nibabel import load as load_nii
 from sklearn.model_selection import LeaveOneGroupOut
 
+from models.noel_models_keras import compile_model
+from utils.hdf5_dataset import HDF5PatchDataset
 from utils.patch_dataloader import *
 from utils.post_processor import *
 
@@ -65,33 +70,24 @@ def partition_leave_one_site_out(datafile=None, test_site=None):
 
 
 def create_dataset(datapath, X, y):
-    f = h5py.File(datapath, "w")
-    # create dataset to store features
-    X_dset = f.create_dataset("data", X.shape, dtype="f")
-    X_dset[:] = X
-    # create dataset to store labels
-    y_dset = f.create_dataset("labels", y.shape, dtype="i")
-    y_dset[:] = y
-    f.close()
+    with h5py.File(datapath, "w") as dataset:
+        dataset.create_dataset("data", X.shape, dtype="f", data=X)
+        dataset.create_dataset("labels", y.shape, dtype="i", data=y)
 
 
-def load_dataset(datapath, options):
+def load_dataset(datapath, options, batch_size):
     train_val_split = options["train_split"]
-    n_patches = HDF5Matrix(datapath, "labels").shape[0]
-    # get the train and validation patch indices
-    start, end = [0, int(n_patches * (1 - train_val_split))], [
-        int(n_patches * (1 - train_val_split)),
-        n_patches,
-    ]
-    # extract the training dataset w/ labels
-    X, y = HDF5Matrix(datapath, "data", start=start[0], end=end[0]), HDF5Matrix(
-        datapath, "labels", start=start[0], end=end[0]
+    with h5py.File(datapath, "r") as dataset:
+        n_patches = dataset["labels"].shape[0]
+
+    split_index = int(n_patches * (1 - train_val_split))
+    train_data = HDF5PatchDataset(
+        datapath, start=0, end=split_index, batch_size=batch_size, shuffle=True
     )
-    # extract the validation dataset w/ labels
-    X_val, y_val = HDF5Matrix(datapath, "data", start=start[1], end=end[1]), HDF5Matrix(
-        datapath, "labels", start=start[1], end=end[1]
+    validation_data = HDF5PatchDataset(
+        datapath, start=split_index, end=n_patches, batch_size=batch_size
     )
-    return X, y, X_val, y_val
+    return train_data, validation_data
 
 
 def model_callbacks(net_weights, net_model, net_logs, options, RAND):
@@ -173,7 +169,9 @@ def train_model(model, train_x_data, train_y_data, options):
 
     if os.path.isfile(net_weights) and options["load_checkpoint_1"]:
         print("loading trained DNN1, model[0]: {} exists".format(net_weights))
-        model[0] = load_model(net_weights)
+        model[0] = load_model(net_weights, compile=False)
+        compile_model(model[0])
+        compile_model(model[0])
     else:
         print("\n\n")
         print("====> DNN1 // loading training data")
@@ -183,20 +181,17 @@ def train_model(model, train_x_data, train_y_data, options):
         if os.path.isfile(datapath):
             print(datapath + " exists, loading now")
             # datapath = options['data_path']
-            X, y, X_val, y_val = load_dataset(datapath, options)
+            train_data, validation_data = load_dataset(datapath, options, batch_size)
             print("\n\n")
 
             print("====> DNN1 // fitting model", "\n")
-            print_data_shape(X)
+            print_data_shape(train_data)
 
             model[0].fit(
-                X,
-                y,
-                batch_size=batch_size,
+                train_data,
                 epochs=options["max_epochs_1"],
                 verbose=2,
-                shuffle="batch",
-                validation_data=(X_val, y_val),
+                validation_data=validation_data,
                 callbacks=[
                     early_stopping_monitor,
                     model_checkpoint,
@@ -262,26 +257,27 @@ def train_model(model, train_x_data, train_y_data, options):
         )
         if os.path.isfile(net_weights) and options["load_checkpoint_2"]:
             print("loading DNN2, model[1]: {} exists".format(net_weights))
-            model[1] = load_model(net_weights)
+            model[1] = load_model(net_weights, compile=False)
+            if options["continue_training_2"]:
+                compile_model(model[1])
             if options["continue_training_2"] and os.path.isfile(datapath):
                 print(datapath + " exists, loading now")
                 # datapath = options['data_path']
                 print("====> DNN2 // loading training data from HDF5 dataset")
-                X, y, X_val, y_val = load_dataset(datapath, options)
+                train_data, validation_data = load_dataset(
+                    datapath, options, batch_size
+                )
                 print("\n\n")
 
                 print("====> DNN2 // fitting model", "\n")
-                print_data_shape(X)
+                print_data_shape(train_data)
 
                 model[1].fit(
-                    X,
-                    y,
-                    batch_size=batch_size,
+                    train_data,
                     initial_epoch=options["initial_epoch_2"],
                     epochs=options["max_epochs_2"],
                     verbose=2,
-                    shuffle="batch",
-                    validation_data=(X_val, y_val),
+                    validation_data=validation_data,
                     callbacks=[
                         early_stopping_monitor,
                         model_checkpoint,
@@ -321,20 +317,19 @@ def train_model(model, train_x_data, train_y_data, options):
                 print(datapath + " exists, loading now")
                 # datapath = options['data_path']
                 print("====> DNN2 // loading training data from HDF5 dataset")
-                X, y, X_val, y_val = load_dataset(datapath, options)
+                train_data, validation_data = load_dataset(
+                    datapath, options, batch_size
+                )
                 print("\n\n")
 
                 print("====> DNN2 // fitting model", "\n")
-                print_data_shape(X)
+                print_data_shape(train_data)
 
                 model[1].fit(
-                    X,
-                    y,
-                    batch_size=batch_size,
+                    train_data,
                     epochs=options["max_epochs_2"],
                     verbose=2,
-                    shuffle="batch",
-                    validation_data=(X_val, y_val),
+                    validation_data=validation_data,
                     callbacks=[
                         early_stopping_monitor,
                         model_checkpoint,
@@ -593,7 +588,7 @@ def test_scan(
     # get_scan name and create an empty nii image to store segmentation
     scans = test_x_data.keys()
     flair_scans = [test_x_data[s]["FLAIR"] for s in scans]
-    flair_image = load_nii(flair_scans[0]).get_data()
+    flair_image = np.asanyarray(load_nii(flair_scans[0]).dataobj)
     header = load_nii(flair_scans[0]).header
     affine = header.get_qform()
     seg_image = np.zeros_like(flair_image)

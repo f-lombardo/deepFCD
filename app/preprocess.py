@@ -66,7 +66,7 @@ args.inference = os.path.join(
 args.resize = (160, 160, 160)
 args.cuda = torch.cuda.is_available() and args.use_gpu
 torch.manual_seed(args.seed)
-args.device_ids = list(range(torch.cuda.device_count()))
+args.device_ids = list(range(torch.cuda.device_count())) if args.cuda else []
 
 mem_size = psutil.virtual_memory().available // (
     1024 * 1024 * 1024

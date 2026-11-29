@@ -1,4 +1,4 @@
-FROM nvidia/cuda:12.2.2-cudnn8-devel-ubuntu22.04
+FROM nvidia/cuda:13.2.1-cudnn-devel-ubuntu22.04
 
 LABEL maintainer="Ravnoor Singh Gill <ravnoor@gmail.com>" \
         org.opencontainers.image.title="Self-hosted Github Actions runner for deepFCD" \
@@ -44,7 +44,7 @@ RUN chown -R ga /home/ga
 USER ga
 
 # specify miniforge version
-ARG MINIFORGE_VERSION=25.3.1-0
+ARG MINIFORGE_VERSION=26.9.4-2
 RUN curl -s -O -L https://github.com/conda-forge/miniforge/releases/download/${MINIFORGE_VERSION}/Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh \
     && bash Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh -b -p "${HOME}/conda" \
     && rm Miniforge3-${MINIFORGE_VERSION}-Linux-x86_64.sh

@@ -5,11 +5,11 @@
 
 <p align="center">
       <a href="https://www.python.org/">
-        <img src="https://img.shields.io/badge/Python-3.7+-ff69b4.svg" /></a>
+        <img src="https://img.shields.io/badge/Python-3.13-ff69b4.svg" /></a>
       <a href= "https://keras.io/">
-        <img src="https://img.shields.io/badge/Keras-2.2.4-2BAF2B.svg" /></a>
-      <a href= "https://github.com/Theano/Theano">
-        <img src="https://img.shields.io/badge/Theano-1.0.4-2BAF2B.svg" /></a>
+        <img src="https://img.shields.io/badge/Keras-3.15.1-2BAF2B.svg" /></a>
+      <a href= "https://pytorch.org/">
+        <img src="https://img.shields.io/badge/PyTorch-2.15.0-EE4C2C.svg" /></a>
       <a href= "https://github.com/NOEL-MNI/deepFCD/blob/main/LICENSE">
         <img src="https://img.shields.io/badge/License-BSD%203--Clause-cyan.svg" /></a>
       <a href="https://doi.org/10.1212/WNL.0000000000012698">
@@ -40,19 +40,16 @@ OR
 ```
 
 ## Pre-requisites
-```bash
-0. Conda/Miniforge Python Environment
-1. Python == 3.8.20
-2. Keras == 2.2.4
-3. Theano == 1.0.4
-4. ANTsPy == 0.4.2 (for MRI preprocessing)
-5. ANTsPyNet == 0.2.3 (for deepMask)
-6. PyTorch == 1.8.2 LTS (for deepMask)
-7. h5py == 2.10.0
-8. pygpu == 0.7.6
-+ app/requirements.txt
-+ app/deepMask/app/requirements.txt
-```
+
+- Conda/Miniforge Python environment
+- Python 3.13 (`deepFCD` environment)
+- Keras 3.15.1 with the PyTorch backend (PyTorch 2.15.0)
+- ANTsPy 0.6.3 for MRI operations
+- Dependencies from `app/requirements.txt`
+
+The `preprocess` environment uses the dependencies declared by the
+`deepMask` submodule. See [Upgrade.md](Upgrade.md) for the migration details
+and remaining validation requirements.
 
 ## Installation
 
@@ -63,19 +60,19 @@ cd deepFCD
 
 # install Miniforge (recommended) or Miniconda
 # Option 1: Miniforge (recommended - includes conda-forge channel by default)
-wget https://github.com/conda-forge/miniforge/releases/download/25.3.1-0/Miniforge3-25.3.1-0-Linux-x86_64.sh
-bash Miniforge3-25.3.1-0-Linux-x86_64.sh -b -p $HOME/conda
-export PATH=$HOME/conda/bin:$PATH
+wget https://github.com/conda-forge/miniforge/releases/download/26.9.4-2/Miniforge3-26.9.4-2-Linux-x86_64.sh
+bash Miniforge3-26.9.4-2-Linux-x86_64.sh -b -p "$HOME/miniforge3"
+conda-activate
 
-# create and activate a Conda environment for preprocessing
-conda create -n preprocess python=3.8
+# create and activate the deepMask preprocessing environment
+conda create -n preprocess -c conda-forge python=3.13
 conda activate preprocess
 # install dependencies using pip
 python -m pip install -r app/deepMask/app/requirements.txt
 conda deactivate
 
-# create and activate a Conda environment for deepFCD
-conda create -n deepFCD -c conda-forge python=3.8.20 pygpu==0.7.6
+# create and activate the modern deepFCD environment
+conda create -n deepFCD -c conda-forge python=3.13
 conda activate deepFCD
 # install dependencies using pip
 python -m pip install -r app/requirements.txt

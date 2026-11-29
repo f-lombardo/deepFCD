@@ -8,6 +8,7 @@ import sys
 import time
 
 from config.experiment import options
+from utils.runtime import configure_compute_device
 
 hostname = socket.getfqdn()
 
@@ -15,35 +16,24 @@ print("-" * 60)
 print("hostname : {}".format(hostname))
 print("-" * 60)
 
-os.environ["KERAS_BACKEND"] = "theano"
-
 # GPU/CPU options
 options['cuda'] = sys.argv[5] # cpu, cuda, cuda0, cuda1, or cudaX: flag using gpu 1 or 2
-if options['cuda'].startswith('cuda1'):
-    os.environ["THEANO_FLAGS"] = "mode=FAST_RUN,device=cuda1,floatX=float32,dnn.enabled=False"
-elif options['cuda'].startswith('cpu'):
+configure_compute_device(options["cuda"])
+if options['cuda'].startswith('cpu'):
     os.environ['OMP_NUM_THREADS'] = str(multiprocessing.cpu_count())
     os.environ['MKL_NUM_THREADS'] = str(multiprocessing.cpu_count())
     os.environ['GOTO_NUM_THREADS'] = str(multiprocessing.cpu_count())
-    os.environ['openmp'] = 'True'
-    os.environ["THEANO_FLAGS"] = "mode=FAST_RUN,device=cpu,openmp=True,floatX=float32"
-else:
-    os.environ["THEANO_FLAGS"] = "mode=FAST_RUN,device=cuda0,floatX=float32,dnn.enabled=False"
-print(os.environ["THEANO_FLAGS"])
+print("Keras backend: torch (device: {})".format(options["cuda"]))
 
 import numpy as np
 import pandas as pd
 import setproctitle as spt
-from keras import backend as K
 from nibabel import load as load_nii
 from tqdm import tqdm
 
 from models.noel_models_keras import *
 from utils.base import *
 from utils.metrics import *
-
-K.set_image_dim_ordering("th")
-K.set_image_data_format("channels_first")  # TH dimension ordering in this code
 
 test_site = sys.argv[1]
 
@@ -217,7 +207,7 @@ for _, scan in enumerate(
         print("number of non-zero voxels after CNN#2: {}".format(np.count_nonzero(test1)))
     else:
         test0, test1, test2, lpred, count = test_model(model, t_data, options, performance=True)
-        label = np.asarray(load_nii(test_labels[scan]).get_data())
+        label = np.asanyarray(load_nii(test_labels[scan]).dataobj)
         # print("label_shape: {}, label_unique: {}".format(label.shape, np.unique(label)))
         lesion_pred = extract_lesional_clus(label, test1, scan, options)
         print("-" * 80)
